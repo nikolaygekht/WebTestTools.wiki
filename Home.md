@@ -1,2 +1,5 @@
-Я давно уже ищу возможности уйти от Selenium для автоматизации тестирования ASP.NET приложений. До сих пор это было невозможным из-за отсутствия нормального браузера, который бы можно было встроить прямо в тесты, но в прошлом году Microsoft добавил элемент управленияWebView2 на основе chromium, об этом даже писали на Habr. Новый элемент полностью поддерживает HTML5 и JavaScript и не требует поддержки “специального типа браузера” в проекте для тестирования, любой уважающий себя сайт должен работать на chromium и так. 
+# About the project
 
+## Why should we try WebView2 at all when we have Selenium? 
+
+I've been looking for a chance to leave the Selenium continuum for quite a long time. Unfortunately, it is not unusual for a selenium-based test suite to work for hours and to fail just because the star configuration was considered by selenium as unlucky. Before we had no decent web control to try, but in 2020 `WebView2` was released. It fully supports HTML5 and JavaScript and so we should be able to test any chromium-compatible website... and any website nowadays is supposed to be compatible with chromium. 
