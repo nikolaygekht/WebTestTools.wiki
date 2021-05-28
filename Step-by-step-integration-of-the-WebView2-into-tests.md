@@ -1,16 +1,15 @@
-Итак, попробуем проверить саму идею. Для этого нам надо как минимум успешно запустить простейший UI тест для вебстайта. Традиционно "потестируем" форму поиска в гугле. 
+So, let's test the idea. 
 
-Примеров как подключить этот элемент управления есть целая куча, но нас интересует как именно мы можем поднять этот элемент в проекте с тестами. Для этого важно знать и помнить две вещи:
+What I want to do is to simulate a "typical" web UI test scenario through the `WebView2` control instantiated inside the application. The scenario will be open google page, search for gehtsoft and make sure that gehtsoft website is on the first page of the results. 
 
-WebView2 для корректной работы требует “нормально” запущенной формы (т.е. должен крутиться стандартный message pump)
+When we create the control for test purposes we should keep in mind that:
 
-WebView2 взаимодействует с chroumum через OLE, причем в STA модели. 
+* Webview needs fully-functional message pump to work properly (we can't just create object as for the most controls and forms)
+* Webview uses COM interop and requires STA apartment model. 
 
-Это значит нам нужно “прикинуться” обычным WinForms приложением. (И да, не обязательно WinForms, это мог быть WPF с тем же успехом). 
-
-Единственное условие для начала - надо установить WebView2. Как это сделать описано на сайте Микрософт.
-
-Теперь создаем net50-windows проект и включаем в нем WinForms. 
+The only prerequisite is to install WebView. [Check Microsoft website](https://docs.microsoft.com/en-us/microsoft-edge/webview2/get-started/winforms) for the instructions.
+ 
+Now let's create a WinForms project. 
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -21,9 +20,9 @@ WebView2 взаимодействует с chroumum через OLE, причем
 </Project>
 ```
 
-Добавляем к нему пакеты с nuget Microsoft.Web.WebView2, System.Text.Json для работы с WebView. А поскольку будем пробовать сделать тесты - добавляем еще и Microsoft.NET.Test.Sdk, xunit, xunit.runner.visualstudio и FluentAssertions.
+Add nuget package `Microsoft.Web.WebView2`, `System.Text.Json` to enable `WebView2`. Add also `Microsoft.NET.Test.Sdk`, `xunit`, `xunit.runner.visualstudio` и `FluentAssertions` because we are going to run it as tests.
 
-Создаем обычную формочку с именем WebBrowserForm которую бросаем элемент управления WebView2. Делаем WebView2 объект видимым снаружи. Объявляем заодно парочку свойств. Одно будет флагом что инициализация элемента управления завершилась, а другое о том что идет навигация. 
+Then create an ordinary form named `WebBrowserForm` and place a `WebView2` control on the form. Make `WebView2` object public. Also, create a couple of properties for initialization and navigation status. 
 
 ```C#
 partial class WebBrowserForm 
@@ -34,7 +33,7 @@ partial class WebBrowserForm 
     public bool NavigationCompleted { get; private set; } = false;
 ```
 
-После инициализации формы добавляем принудительную инициализацию WebView2
+The force initialization of `WebView2`
 
 ```C#
 partial class WebBrowserForm 
@@ -47,7 +46,7 @@ partial class WebBrowserForm 
     }
 ```
 
-Подписываемся на события InitializationCompleted, NavigationStarting и NavigationCompleted и расставляем нужные флаги
+Subscribe for `InitializationCompleted`, `NavigationStarting` и `NavigationCompleted` events and fill corresponding flags in the handlers.  
 
 ```C#
 partial class WebBrowserForm 
@@ -66,7 +65,7 @@ partial class WebBrowserForm 
         => NavigationCompleted = false;
 ```
 
-Добавим еще методы для навигации
+And add navigation methods.
 
 ```C#
 partial class WebBrowserForm 
@@ -85,9 +84,7 @@ partial class WebBrowserForm 
     }
 ```
 
-Форма готова. Теперь нам надо прикинуться WinForms приложением. Для этого потребуется отдельный поток. 
-
-Создаем класс драйвера, запускаем в нем поток и в уже потоке поднимаем форму. Обратите внимание что поток обязательно должен быть STA. 
+The form is ready. Now let's pretend that we are a Winforms app. We will need a separate thread to run the message pump.  So, let's create a driver class and create a thread in this class. Pay your attention that the thread must be an STA thread. 
 
 ```C#
 public sealed class WebBrowserDriver : IDisposable
@@ -120,7 +117,8 @@ public sealed class WebBrowserDriver : IDisposable
     }
 }
 ```
-WinForms требует обращения к форме и элементам управления из того же потока, в котором форма создана. Для этого надо обязательно обращаться к ним через Invoke. Для этого у нас будет специальный метод Perform в двух версиях - для Action и для Func<T>.
+
+Winforms objects must be accessed from the same thread where they are created. So, we would have to access them through `Invoke` method. Let's create invocators for `Action` and `Func<T>`.
 
 ```C#
 public sealed class WebBrowserDriver : IDisposable
@@ -150,7 +148,7 @@ private T Perform<T>(Func<T> function)
 }
 ```
 
-Теперь добавим операции с формой, и заодно начнем её закрывать при Dispose. 
+Now we can provide basic from operations and close the form at `Dispose`. 
 
 ```C#
 public sealed class WebBrowserDriver : IDisposable
@@ -209,7 +207,7 @@ public bool NavigationCompleted
   }
 ```
 
-Проверим добавив простенький тест - работает ли оно. Создаем класс Test.
+So we are ready for the first check. Let's create our `Test` class.
 
 ```C#
 public class Test
@@ -217,7 +215,7 @@ public class Test
 	[Fact]
   public void Do()
   {
-  	using var f = new WebBrowserDriver();
+    using var f = new WebBrowserDriver();
     f.Start();
     f.HasCore.Should().BeTrue();
     f.Show(true);
@@ -226,11 +224,11 @@ public class Test
 }
 ```
 
-Запускаем тест из Visual Studio Test Explorer - все ок - окошко мелькает, а если поставить точку останова - то можно увидеть что поисковая форма гугль действительно загружается. 
+Run the test via Test Explorer (or from command line via `dotnet test` command). Yep, it works. You can see the form briefly appears. If you stop it before the end using a breakpoint you could see a google page displayed. 
 
-Т.е. технически вставить WebView2 в тест можно. Но достаточно ли этого для замены Selenium? Пока нет, нам надо как минимум уметь читать и устанавливать значения аттрибутов, а так же инициировать действия.
+So, we can insert a `WebView2` control into a test. But would it be enough to replace Selenium? Not yet. Let's try to teach our test to read the page and manipulate the objects, at least at the level of searching for the element, setting the value and clicking the items. 
 
-Прямого доступа к DOM WebView2 нам не дает, но позволяет исполнять JavaScript и возвращать если надо результат в виде Json дерева. Отлично, добавим в наш драйвер методы для вызова скриптов. 
+`WebView2` does not provide access to DOM, but it allows us to run JavaScript. Let's add methods to run the scripts. One will return a raw json result as a string, the other will parse json into C# object. 
 
 ```C#
 public sealed class WebBrowserDriver : IDisposable
