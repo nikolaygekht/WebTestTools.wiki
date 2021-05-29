@@ -1,11 +1,11 @@
 So, let's test the idea. 
 
-What I want to do is to simulate a "typical" web UI test scenario through the `WebView2` control instantiated inside the application. The scenario will be open google page, search for gehtsoft and make sure that gehtsoft website is on the first page of the results. 
+I want to simulate a "typical" web UI test scenario through the `WebView2` control instantiated inside the application. The scenario will open a google page, search for 'gehtsoft' and make sure that gehtsoft's website is on the first page of the results. 
 
-When we create the control for test purposes we should keep in mind that:
+When we create the control for test purposes, we should keep in mind that:
 
-* Webview needs fully-functional message pump to work properly (we can't just create object as for the most controls and forms)
-* Webview uses COM interop and requires STA apartment model. 
+* Webview needs a fully functional message pump to work properly (we can't just create an object and manipulate it, as for the most controls and forms)
+* Webview uses COM interop and requires the STA apartment model. 
 
 The only prerequisite is to install WebView. [Check Microsoft website](https://docs.microsoft.com/en-us/microsoft-edge/webview2/get-started/winforms) for the instructions.
  
@@ -22,7 +22,7 @@ Now let's create a WinForms project. 
 
 Add nuget package `Microsoft.Web.WebView2`, `System.Text.Json` to enable `WebView2`. Add also `Microsoft.NET.Test.Sdk`, `xunit`, `xunit.runner.visualstudio` и `FluentAssertions` because we are going to run it as tests.
 
-Then create an ordinary form named `WebBrowserForm` and place a `WebView2` control on the form. Make `WebView2` object public. Also, create a couple of properties for initialization and navigation status. 
+Then create an ordinary form named `WebBrowserForm` and place a `WebView2` control on the form. Make the `WebView2` object public. Also, create a couple of properties for initialization and navigation status. 
 
 ```C#
 partial class WebBrowserForm 
@@ -33,7 +33,7 @@ partial class WebBrowserForm 
     public bool NavigationCompleted { get; private set; } = false;
 ```
 
-The force initialization of `WebView2`
+The force initialization of `WebView2`.
 
 ```C#
 partial class WebBrowserForm 
@@ -118,7 +118,7 @@ public sealed class WebBrowserDriver : IDisposable
 }
 ```
 
-Winforms objects must be accessed from the same thread where they are created. So, we would have to access them through `Invoke` method. Let's create invocators for `Action` and `Func<T>`.
+We must access Winforms objects from the same thread where they are created. So, we would have to access them through the `Invoke()` method. Let's create the invocation method to call an `Action` and `Func<T>` on the form.
 
 ```C#
 public sealed class WebBrowserDriver : IDisposable
@@ -148,7 +148,7 @@ private T Perform<T>(Func<T> function)
 }
 ```
 
-Now we can provide basic from operations and close the form at `Dispose`. 
+Now we can provide basic operations and close the form at the `Dispose()` method. 
 
 ```C#
 public sealed class WebBrowserDriver : IDisposable
@@ -224,11 +224,11 @@ public class Test
 }
 ```
 
-Run the test via Test Explorer (or from command line via `dotnet test` command). Yep, it works. You can see the form briefly appears. If you stop it before the end using a breakpoint you could see a google page displayed. 
+Run the test via Test Explorer (or from the command line via `dotnet test` command). Yep, it works. You can see the form briefly appears. If you stop it before the end using a breakpoint, you could see a google page displayed. 
 
-So, we can insert a `WebView2` control into a test. But would it be enough to replace Selenium? Not yet. Let's try to teach our test to read the page and manipulate the objects, at least at the level of searching for the element, setting the value and clicking the items. 
+So, we can insert a `WebView2` control into a test. But would it be enough to replace Selenium? Not yet. Let's try to teach our test to read the page and manipulate the objects, at least at the level of searching for the element, setting the value, and clicking the items. 
 
-`WebView2` does not provide access to DOM, but it allows us to run JavaScript. Let's add methods to run the scripts. One will return a raw json result as a string, the other will parse json into C# object. 
+`WebView2` does not provide access to DOM, but it allows us to run JavaScript. Let's add methods to run the scripts. One will return a raw JSON result as a string. The other will parse JSON into a C# object. 
 
 ```C#
 public sealed class WebBrowserDriver : IDisposable
@@ -254,7 +254,7 @@ public sealed class WebBrowserDriver : IDisposable
 }
 ```
 
-Теперь не будем дальше засорять класс драйвера, начнем лепить к нему extensions с нужными нам функциями. В первую очередь попробуем прикрутить XPath. 
+To keep the driver class neat, let's continue in an extension class. Let's start with XPath support. 
 
 ```C#
 public static class WebBrowserDriverExtensions
@@ -273,7 +273,7 @@ public static class WebBrowserDriverExtensions
 
 ```
 
-Проверим, добавив в наш тест проверки содержимого браузера через XPath выражения
+Let's check how XPath works. 
 
 ```C#
 public class Test
@@ -291,7 +291,7 @@ public class Test
 }
 ```
 
-Работает! Теперь экспроприируем идею By методов у Selenium и сделаем свой класс Element с локаторами по name, id и xpath
+It works! Now let's appropriate the `By` approach for element specification from Selenium :-).
 
 ```C#
 public sealed class Element
@@ -343,7 +343,7 @@ public sealed class Element
 }
 ```
 
-И добавим методы для проверки наличия, установки значения и нажатия кнопки в класс с расширениями в класс WebBrowserDriverExtensions.  
+Now we can add checking for element existence, setting the value, and click to  `WebBrowserDriverExtensions`.  
 
 ```C#
 public static class WebBrowserDriverExtensions
@@ -359,7 +359,7 @@ public static class WebBrowserDriverExtensions
     => driver.ExecuteScriptRaw($"{locator.CreateAccessor()}.click()");
 ```
 
-Попробуем сделать сценарий… Хотя нет, там же надо будет ждать пока мы перейдем по нажатию кнопки на результаты поиска. Добавим еще парочку методов - для чтения текущего URL и метод для ожидания с таймаутом. 
+Let's complete the scenario... but wait, we would have to wait while navigation completes, so let's add a couple more methods: check the current URL and another to wait. 
 
 ```C#
 public static class WebBrowserDriverExtensions
@@ -384,7 +384,12 @@ public static class WebBrowserDriverExtensions
   }
 ```
 
-Вот теперь можно закончить сценарий - заполняем форму поиска, нажимаем кнопку, ждем результатов и проверяем что в выдаче искомые результаты есть на первой же странице. 
+Ok, now we are back to the scenario. Once again: 
+* Open google
+* Enter 'gehtsoft' keyword
+* Click 'Search'
+* Wait until the page is loaded
+* Check that gehtsoft's link appears on the first page. 
 
 ```C#
 public class Test
@@ -402,12 +407,4 @@ public class Test
 }
 ```
 
-Результат: 
-
-Сценарий работает, не требует никаких лишних телодвижений для создания, исполняется за 1.5 секунды (против до 10-15 секунд через Selenium) и устойчив (тоже в отличии от Selenium) к таким действиям как “пользоваться мышкой” или вообще “переключиться с окна браузера в другое место”. Это обещается до 10 раз ускорение тестов, что уже само по себе не плохо. И да, позже, с помощью custom assertions во fluent можно будет сделать его еще более читаемым. 
-
-Для меня это значит что усилия в то, чтобы создать альтернативное решение для Selenium вполне могут оправдаться, особенно если удасться сдружить с WebApplicationFactory для ASP.NET приложений и запускать вообще всё в рамках одного процесса - и сервер, и браузер и сами тесты. Но это уже тем для дальнейший экспериментов. Если тема окажется интересной для уважаемой публики обязательно опишу что получилось.
-
-Если кто захочется поиграться или следить за дальнейшей судьбой эксперимента - добро пожаловать в репозиторий с примером. Буду надеяться что идея найдет поддержку и в мире, и внутри компании, так что в итоге превратиться в интересный open source проект. 
-
-Всем спасибо за внимание, надеюсь было интересно и полезно. 
+The scenario works and takes just under 1.5 seconds to complete. No additional actions aside from installing WebView2 are required, and no additional processes are created during the test. The test is 8-10 times faster than a similar selenium test and is tolerant to mouse manipulations and putting the test window in the background. I would consider the concept is proven.
